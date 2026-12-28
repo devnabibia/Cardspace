@@ -6,26 +6,26 @@ import (
 )
 
 type reportCardTotal struct {
-	CardID int64 `json:"card_id"`
-	CardLabel string `json:"card_label"`
-	CardNumber string `json:"card_no"`
-	TransactionCount int64 `json:"transaction_count"`
-	TotalAmount int64 `json:"total_amount"`
+	CardID           int64  `json:"card_id"`
+	CardLabel        string `json:"card_label"`
+	CardNumber       string `json:"card_no"`
+	TransactionCount int64  `json:"transaction_count"`
+	TotalAmount      int64  `json:"total_amount"`
 }
 
 type reportDayTotal struct {
-	Date string `json:"date"`
-	TransactionCount int64 `json:"transaction_count"`
-	TotalAmount int64 `json:"total_amount"`
+	Date             string `json:"date"`
+	TransactionCount int64  `json:"transaction_count"`
+	TotalAmount      int64  `json:"total_amount"`
 }
 
 type spendingReport struct {
-	From string `json:"from"`
-	To string `json:"to"`
-	TransactionCount int64 `json:"transaction_count"`
-	TotalAmount int64 `json:"total_amount"`
-	ByCard []reportCardTotal `json:"by_card"`
-	ByDay []reportDayTotal `json:"by_day"`
+	From             string            `json:"from"`
+	To               string            `json:"to"`
+	TransactionCount int64             `json:"transaction_count"`
+	TotalAmount      int64             `json:"total_amount"`
+	ByCard           []reportCardTotal `json:"by_card"`
+	ByDay            []reportDayTotal  `json:"by_day"`
 }
 
 // spendingReport returns an inclusive date-range report, scoped to the signed-in
@@ -62,7 +62,7 @@ func (a *app) spendingReport(w http.ResponseWriter, r *http.Request) {
 	result := spendingReport{
 		From: from, To: to,
 		ByCard: []reportCardTotal{},
-		ByDay: []reportDayTotal{},
+		ByDay:  []reportDayTotal{},
 	}
 	if err := a.db.QueryRowContext(r.Context(), `
 		SELECT COUNT(*), COALESCE(SUM(t.amount), 0)

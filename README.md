@@ -10,7 +10,7 @@ Cardspace is a card and transaction management application built with Go, MySQL,
 - **Database:** MySQL
 - **Optional cache:** Redis (the API continues without Redis)
 - **Authentication:** JWT bearer tokens and bcrypt password hashes
-- **Frontend:** HTML, CSS, and vanilla JavaScript embedded into the Go binary
+- **Frontend:** HTML and vanilla JavaScript embedded into the Go binary
 - **Hosting:** Railway
 
 ## Repository layout
@@ -23,7 +23,6 @@ go-backend/
     web/
       index.html
       app.js
-      styles.css
 ```
 
 ## Requirements

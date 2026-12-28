@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hmac"
@@ -14,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -24,7 +24,7 @@ import (
 
 func migrateMFA(ctx context.Context, db *sql.DB) error {
 	columns := []struct {
-		name string
+		name       string
 		definition string
 	}{
 		{"mfa_enabled", "TINYINT(1) NOT NULL DEFAULT 0"},
@@ -193,16 +193,20 @@ func (a *app) setupMFA(w http.ResponseWriter, r *http.Request) {
 	label := url.PathEscape("Cardspace:" + email)
 	uri := "otpauth://totp/" + label + "?secret=" + secret + "&issuer=Cardspace&algorithm=SHA1&digits=6&period=30"
 	writeJSON(w, http.StatusOK, map[string]string{
-		"secret": secret,
-		"otpauth_url": uri,
-		"issuer": "Cardspace",
+		"secret":       secret,
+		"otpauth_url":  uri,
+		"issuer":       "Cardspace",
 		"instructions": "Add this account to an authenticator app, then enter the current six-digit code to enable verification. Keep the secret private.",
 	})
 }
 
 func (a *app) enableMFA(w http.ResponseWriter, r *http.Request) {
-	var in struct { Code string `json:"code"` }
-	if !decode(w, r, &in) { return }
+	var in struct {
+		Code string `json:"code"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
 	var encrypted sql.NullString
 	var enabled bool
 	if err := a.db.QueryRowContext(r.Context(), "SELECT mfa_secret_enc,mfa_enabled FROM users WHERE id=?", uid(r)).Scan(&encrypted, &enabled); err != nil {
@@ -226,15 +230,17 @@ func (a *app) enableMFA(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not enable authenticator verification")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status":"enabled","message":"Authenticator verification enabled. Sign in again to use your six-digit code."})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "enabled", "message": "Authenticator verification enabled. Sign in again to use your six-digit code."})
 }
 
 func (a *app) disableMFA(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Password string `json:"password"`
-		Code string `json:"code"`
+		Code     string `json:"code"`
 	}
-	if !decode(w, r, &in) { return }
+	if !decode(w, r, &in) {
+		return
+	}
 	var hash string
 	var encrypted sql.NullString
 	var enabled bool
@@ -259,5 +265,5 @@ func (a *app) disableMFA(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not disable authenticator verification")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status":"disabled","message":"Authenticator verification disabled. Sign in again."})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "disabled", "message": "Authenticator verification disabled. Sign in again."})
 }

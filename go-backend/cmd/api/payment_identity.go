@@ -27,44 +27,83 @@ func normalizeKenyaPhone(value string) string {
 	value = strings.TrimSpace(value)
 	value = strings.ReplaceAll(value, " ", "")
 	value = strings.ReplaceAll(value, "-", "")
-	if strings.HasPrefix(value, "+") { value = strings.TrimPrefix(value, "+") }
-	if strings.HasPrefix(value, "0") && len(value) == 10 { value = "254" + value[1:] }
+	if strings.HasPrefix(value, "+") {
+		value = strings.TrimPrefix(value, "+")
+	}
+	if strings.HasPrefix(value, "0") && len(value) == 10 {
+		value = "254" + value[1:]
+	}
 	return value
 }
 
 func (a *app) walletProfile(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		var username, phone sql.NullString
-		err := a.db.QueryRowContext(r.Context(), "SELECT username,phone_number FROM wallet_profiles WHERE user_id=?", uid(r)).Scan(&username,&phone)
-		if err == sql.ErrNoRows { writeJSON(w,200,map[string]any{"username":"","phone_number":""}); return }
-		if err != nil { writeError(w,500,"could not load wallet profile"); return }
-		writeJSON(w,200,map[string]string{"username":username.String,"phone_number":phone.String})
+		err := a.db.QueryRowContext(r.Context(), "SELECT username,phone_number FROM wallet_profiles WHERE user_id=?", uid(r)).Scan(&username, &phone)
+		if err == sql.ErrNoRows {
+			writeJSON(w, 200, map[string]any{"username": "", "phone_number": ""})
+			return
+		}
+		if err != nil {
+			writeError(w, 500, "could not load wallet profile")
+			return
+		}
+		writeJSON(w, 200, map[string]string{"username": username.String, "phone_number": phone.String})
 		return
 	}
-	var in struct { Username string `json:"username"`; PhoneNumber string `json:"phone_number"` }
-	if !decode(w,r,&in) { return }
-	in.Username = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(in.Username,"@")))
+	var in struct {
+		Username    string `json:"username"`
+		PhoneNumber string `json:"phone_number"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	in.Username = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(in.Username, "@")))
 	in.PhoneNumber = normalizeKenyaPhone(in.PhoneNumber)
-	if in.Username == "" && in.PhoneNumber == "" { writeError(w,400,"set at least a username or phone number"); return }
-	if in.Username != "" && !usernamePattern.MatchString(in.Username) { writeError(w,400,"username must be 3–24 characters using lowercase letters, numbers or underscores"); return }
-	if in.PhoneNumber != "" && !kenyaPhonePattern.MatchString(in.PhoneNumber) { writeError(w,400,"enter a valid Kenyan mobile number, e.g. 0712345678"); return }
+	if in.Username == "" && in.PhoneNumber == "" {
+		writeError(w, 400, "set at least a username or phone number")
+		return
+	}
+	if in.Username != "" && !usernamePattern.MatchString(in.Username) {
+		writeError(w, 400, "username must be 3–24 characters using lowercase letters, numbers or underscores")
+		return
+	}
+	if in.PhoneNumber != "" && !kenyaPhonePattern.MatchString(in.PhoneNumber) {
+		writeError(w, 400, "enter a valid Kenyan mobile number, e.g. 0712345678")
+		return
+	}
 	_, err := a.db.ExecContext(r.Context(), `INSERT INTO wallet_profiles(user_id,username,phone_number) VALUES(?,?,?)
-		ON DUPLICATE KEY UPDATE username=VALUES(username),phone_number=VALUES(phone_number)`,uid(r),nullableString(in.Username),nullableString(in.PhoneNumber))
-	if err != nil { writeError(w,409,"username or phone number is already linked to another account"); return }
-	writeJSON(w,200,map[string]string{"username":in.Username,"phone_number":in.PhoneNumber})
+		ON DUPLICATE KEY UPDATE username=VALUES(username),phone_number=VALUES(phone_number)`, uid(r), nullableString(in.Username), nullableString(in.PhoneNumber))
+	if err != nil {
+		writeError(w, 409, "username or phone number is already linked to another account")
+		return
+	}
+	writeJSON(w, 200, map[string]string{"username": in.Username, "phone_number": in.PhoneNumber})
 }
 
-func nullableString(s string) any { if s == "" { return nil }; return s }
+func nullableString(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
 
 func (a *app) resolveWalletRecipient(w http.ResponseWriter, r *http.Request) {
-	var in struct { Identifier string `json:"identifier"` }
-	if !decode(w,r,&in) { return }
+	var in struct {
+		Identifier string `json:"identifier"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
 	value := strings.TrimSpace(in.Identifier)
-	if value == "" || len(value) > 190 { writeError(w,400,"enter a Cardspace username or registered phone number"); return }
+	if value == "" || len(value) > 190 {
+		writeError(w, 400, "enter a Cardspace username or registered phone number")
+		return
+	}
 	var email string
 	var err error
-	if strings.HasPrefix(value,"@") {
-		err = a.db.QueryRowContext(r.Context(), "SELECT u.email FROM wallet_profiles p JOIN users u ON u.id=p.user_id WHERE p.username=?", strings.ToLower(strings.TrimPrefix(value,"@"))).Scan(&email)
+	if strings.HasPrefix(value, "@") {
+		err = a.db.QueryRowContext(r.Context(), "SELECT u.email FROM wallet_profiles p JOIN users u ON u.id=p.user_id WHERE p.username=?", strings.ToLower(strings.TrimPrefix(value, "@"))).Scan(&email)
 	} else {
 		phone := normalizeKenyaPhone(value)
 		if kenyaPhonePattern.MatchString(phone) {
@@ -73,8 +112,13 @@ func (a *app) resolveWalletRecipient(w http.ResponseWriter, r *http.Request) {
 			err = a.db.QueryRowContext(r.Context(), "SELECT u.email FROM wallet_profiles p JOIN users u ON u.id=p.user_id WHERE p.username=?", strings.ToLower(value)).Scan(&email)
 		}
 	}
-	if err == sql.ErrNoRows { writeError(w,404,"no Cardspace account matches that username or phone number"); return }
-	if err != nil { writeError(w,500,"could not resolve recipient"); return }
-	writeJSON(w,200,map[string]string{"recipient_email":email})
+	if err == sql.ErrNoRows {
+		writeError(w, 404, "no Cardspace account matches that username or phone number")
+		return
+	}
+	if err != nil {
+		writeError(w, 500, "could not resolve recipient")
+		return
+	}
+	writeJSON(w, 200, map[string]string{"recipient_email": email})
 }
-
