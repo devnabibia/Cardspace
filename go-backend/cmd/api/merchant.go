@@ -46,7 +46,7 @@ func (a *app) merchantMe(w http.ResponseWriter, r *http.Request) {
 		FROM merchant_profiles WHERE user_id=?`, uid(r)).Scan(&item.ID,&item.UserID,&item.BusinessName,&item.MerchantCode,&item.CreatedAt)
 	if err == sql.ErrNoRows { writeJSON(w,http.StatusOK,map[string]any{"merchant":nil}); return }
 	if err != nil { writeError(w,500,"could not load merchant profile"); return }
-	item.QRPayload = "PAYFLOW-MERCHANT:" + item.MerchantCode
+	item.QRPayload = "CARDSPACE-MERCHANT:" + item.MerchantCode
 	writeJSON(w,http.StatusOK,map[string]any{"merchant":item})
 }
 
@@ -61,7 +61,7 @@ func (a *app) registerMerchant(w http.ResponseWriter, r *http.Request) {
 	err := a.db.QueryRowContext(r.Context(), `SELECT id,user_id,business_name,merchant_code,created_at
 		FROM merchant_profiles WHERE user_id=?`, uid(r)).Scan(&existing.ID,&existing.UserID,&existing.BusinessName,&existing.MerchantCode,&existing.CreatedAt)
 	if err == nil {
-		existing.QRPayload = "PAYFLOW-MERCHANT:" + existing.MerchantCode
+		existing.QRPayload = "CARDSPACE-MERCHANT:" + existing.MerchantCode
 		writeJSON(w,http.StatusOK,map[string]any{"merchant":existing}); return
 	}
 	if err != sql.ErrNoRows { writeError(w,500,"could not check merchant profile"); return }
@@ -76,7 +76,7 @@ func (a *app) registerMerchant(w http.ResponseWriter, r *http.Request) {
 	id, err := result.LastInsertId()
 	if err != nil { writeError(w,500,"could not identify merchant account"); return }
 	if err := tx.Commit(); err != nil { writeError(w,500,"could not finish merchant registration"); return }
-	item := merchantProfile{ID:id,UserID:uid(r),BusinessName:in.BusinessName,MerchantCode:code,QRPayload:"PAYFLOW-MERCHANT:"+code,CreatedAt:time.Now().UTC()}
+	item := merchantProfile{ID:id,UserID:uid(r),BusinessName:in.BusinessName,MerchantCode:code,QRPayload:"CARDSPACE-MERCHANT:"+code,CreatedAt:time.Now().UTC()}
 	a.audit(r,"MERCHANT_REGISTERED","MERCHANT",id,"{}")
 	writeJSON(w,http.StatusCreated,map[string]any{"merchant":item})
 }
