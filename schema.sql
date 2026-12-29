@@ -278,3 +278,29 @@ CREATE TABLE IF NOT EXISTS `wallet_transfers` (
   CONSTRAINT `chk_wallet_transfer_amount` CHECK ((`amount` > 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 SET FOREIGN_KEY_CHECKS=1;
+
+
+CREATE TABLE IF NOT EXISTS `mpesa_payments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `account_reference` varchar(32) NOT NULL,
+  `phone_number` varchar(16) NOT NULL,
+  `amount` bigint NOT NULL,
+  `merchant_request_id` varchar(100) DEFAULT NULL,
+  `checkout_request_id` varchar(100) DEFAULT NULL,
+  `mpesa_receipt` varchar(32) DEFAULT NULL,
+  `wallet_transfer_id` bigint DEFAULT NULL,
+  `status` enum('INITIATING','PENDING','SUCCESS','FAILED','REVIEW') NOT NULL DEFAULT 'INITIATING',
+  `result_code` bigint DEFAULT NULL,
+  `result_description` varchar(500) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `completed_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_mpesa_reference` (`account_reference`),
+  UNIQUE KEY `unique_mpesa_checkout` (`checkout_request_id`),
+  UNIQUE KEY `unique_mpesa_receipt` (`mpesa_receipt`),
+  KEY `idx_mpesa_user_created` (`user_id`,`created_at`),
+  CONSTRAINT `fk_mpesa_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_mpesa_wallet_transfer` FOREIGN KEY (`wallet_transfer_id`) REFERENCES `wallet_transfers` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_mpesa_amount` CHECK (`amount` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
