@@ -45,7 +45,8 @@ Set the following environment variables for the API:
 | `REDIS_ADDRESS` | No | Redis host and port; Redis is optional |
 | `REDIS_PASSWORD` | No | Redis password, if configured |
 | `CORS_ORIGIN` | Recommended | Exact trusted frontend origin. The default is `*`; set a specific origin in production. |
-| `ADMIN_EMAIL` | Optional | Email address to promote to administrator when that account exists during API startup. |\n| `MPESA_ENV` | Optional | `sandbox` (default) or `production`. |\n| `MPESA_CONSUMER_KEY` | For M-Pesa | Daraja app consumer key. |\n| `MPESA_CONSUMER_SECRET` | For M-Pesa | Daraja app consumer secret. |\n| `MPESA_SHORTCODE` | For M-Pesa | Your approved PayBill or Till shortcode. |\n| `MPESA_TRANSACTION_TYPE` | Optional | `CustomerPayBillOnline` (default) or `CustomerBuyGoodsOnline` for Till. |\n| `MPESA_PASSKEY` | For STK Push | Daraja Lipa Na M-Pesa Online passkey. |\n| `MPESA_CALLBACK_URL` | For M-Pesa | Public HTTPS URL ending in `/api/v1/webhooks/mpesa/callback`. |
+| `ADMIN_EMAIL` | Optional | Email address to promote to administrator when that account exists during API startup. |\n| `MPESA_ENV` | Optional | `sandbox` (default) or `production`. |\n| `MPESA_CONSUMER_KEY` | For M-Pesa | Daraja app consumer key. |\n| `MPESA_CONSUMER_SECRET` | For M-Pesa | Daraja app consumer secret. |\n| `MPESA_SHORTCODE` | For M-Pesa | Your approved PayBill or Till shortcode. |
+| `MPESA_TRANSACTION_TYPE` | Optional | `CustomerPayBillOnline` (default) or `CustomerBuyGoodsOnline` for Till. |\n| `MPESA_PASSKEY` | For STK Push | Daraja Lipa Na M-Pesa Online passkey. |\n| `MPESA_CALLBACK_URL` | For M-Pesa | Public HTTPS URL ending in `/api/v1/webhooks/mpesa/callback`. |
 
 Do not commit production secrets to Git. Configure them as service environment variables in Railway or your local environment.
 
