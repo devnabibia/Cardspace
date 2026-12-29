@@ -4,7 +4,7 @@ mod auth;
 mod cards;
 mod config;
 mod limit;
-mod mfa;
+mod mfa;\nmod mpesa;
 mod migrate;
 mod rest;
 mod server;
@@ -166,7 +166,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let router = Router::new()
         .route(
             "/",
-            get(|| async { axum::response::Html(include_str!("../web/index.html")) }),
+            get(|| async { axum::response::Html(include_str!("../web/index.html").replace("</body>", "<script src=\\\"/mpesa.js\\\" defer></script></body>")) }),
         )
         .route(
             "/app.js",
@@ -177,7 +177,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
             }),
         )
-        .route("/health", get(health))
+        .route("/mpesa.js", get(|| async { ([(header::CONTENT_TYPE, "text/javascript")], include_str!("../web/mpesa.js")) }))\n        .route("/health", get(health))
         .route("/api/v1/auth/register", limited(post(auth::register)))
         .route("/api/v1/auth/login", limited(post(auth::login)))
         .route("/api/v1/auth/logout", post(auth::logout))
@@ -194,7 +194,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/cards/:id/deactivate", post(cards::deactivate))
         .route("/api/v1/transactions", get(tx::list).post(tx::create))
         .route("/api/v1/transactions/summary", get(tx::summary))
-        .route("/api/v1/wallet", get(wallet::balance))
+        .route("/api/v1/payments/mpesa", get(mpesa::history).post(limited(post(mpesa::stk_push))))\n        .route("/api/v1/webhooks/mpesa/callback", limited(post(mpesa::callback)))\n        .route("/api/v1/wallet", get(wallet::balance))
         .route("/api/v1/wallet/transfers", get(wallet::history).post(wallet::send))
         .route("/api/v1/wallet/pin", get(wallet::has_pin).put(wallet::set_pin))
         .route(
