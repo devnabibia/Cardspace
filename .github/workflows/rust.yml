@@ -1,0 +1,19 @@
+name: Rust checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/mpesa-daraja-sandbox]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.91.0
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test

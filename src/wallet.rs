@@ -15,7 +15,7 @@ struct Transfer {
     created_at: DateTime<Utc>,
 }
 const VIEW: &str = "SELECT t.id,t.reference,IF(m.id=t.sender_account_id,'SENT','RECEIVED') direction,t.amount,t.currency,
- COALESCE(NULLIF(p.username,''),p.phone_number,u.email) counterparty,t.memo,t.status,t.created_at FROM wallet_transfers t
+ CASE WHEN u.email LIKE 'mpesa-clearing-%@invalid.invalid' THEN 'M-Pesa deposit' ELSE COALESCE(NULLIF(p.username,''),p.phone_number,u.email) END counterparty,t.memo,t.status,t.created_at FROM wallet_transfers t
  JOIN wallet_accounts m ON (m.id=t.sender_account_id OR m.id=t.recipient_account_id) AND m.user_id=?
  JOIN wallet_accounts o ON o.id=IF(m.id=t.sender_account_id,t.recipient_account_id,t.sender_account_id)
  JOIN users u ON u.id=o.user_id LEFT JOIN wallet_profiles p ON p.user_id=u.id";

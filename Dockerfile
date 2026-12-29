@@ -3,7 +3,7 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock schema.sql ./
 COPY src ./src
 COPY web ./web
-RUN cargo build --release --locked
+RUN cargo build --release
 
 FROM debian:bookworm-slim
 COPY --from=build /src/target/release/cardspace /src/target/release/migrate-legacy /usr/local/bin/
