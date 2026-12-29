@@ -166,7 +166,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let router = Router::new()
         .route(
             "/",
-            get(|| async { axum::response::Html(include_str!("../web/index.html").replace("</body>", "<script src=\\\"/mpesa.js\\\" defer></script></body>")) }),
+            get(|| async { axum::response::Html(include_str!("../web/index.html").replace("</body>", "<script src=\"/mpesa.js\" defer></script></body>")) }),
         )
         .route(
             "/app.js",
