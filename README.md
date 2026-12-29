@@ -1,33 +1,30 @@
 # Cardspace
 
-Cardspace is a card and transaction management application built with Go, MySQL, and a lightweight browser interface. Users can manage card records, record transactions, review spending summaries, and submit requests for administrator approval. Administrators can manage roles, spending limits, approvals, risk alerts, and audit history.
+Cardspace is a card and transaction management application built with Rust, MySQL, and a lightweight browser interface. Users can manage card records, record transactions, review spending summaries, and submit requests for administrator approval. Administrators can manage roles, spending limits, approvals, risk alerts, and audit history.
 
 > **Important:** Cardspace currently records and manages transaction data. It is not connected to a card network, bank, mobile-money provider, or payment processor. A transaction record in Cardspace does not move money.
 
 ## Technology
 
-- **Backend:** Go 1.26, standard `net/http`
+- **Backend:** Rust (Axum, Tokio, SQLx)
 - **Database:** MySQL
 - **Optional cache:** Redis (the API continues without Redis)
 - **Authentication:** JWT bearer tokens and bcrypt password hashes
-- **Frontend:** HTML and vanilla JavaScript embedded into the Go binary
+- **Frontend:** HTML and vanilla JavaScript embedded into the Rust binary
 - **Hosting:** Railway
 
 ## Repository layout
 
 ```text
-go-backend/
-  cmd/api/
-    main.go
-    controls.go
-    web/
-      index.html
-      app.js
+src/            API server (src/bin/migrate-legacy.rs imports old Python data)
+web/            Browser interface, compiled into the binary
+schema.sql      Database tables, applied at startup
+scripts/        Concurrency tests for spending limits and wallet transfers
 ```
 
 ## Requirements
 
-- Go 1.26 or newer
+- Rust 1.91 or newer
 - MySQL 8-compatible database
 - Redis is optional
 - A JWT signing secret containing at least 32 characters
@@ -38,7 +35,7 @@ Set the following environment variables for the API:
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `DATABASE_DSN` | One database option required | Full MySQL DSN. If omitted, the individual database settings below are used. |
+| `DATABASE_DSN` | One database option required | `user:password@tcp(host:3306)/name`, or a `mysql://` URL (`DATABASE_URL` also works). If omitted, the individual database settings below are used. |
 | `DATABASE_USERNAME` | If no DSN | MySQL username |
 | `DATABASE_PASSWORD` | If no DSN | MySQL password |
 | `DATABASE_ADDRESS` | If no DSN | MySQL host and port, for example `127.0.0.1:3306` |
@@ -65,19 +62,15 @@ openssl rand -hex 32
 3. Start the API:
 
 ```sh
-cd go-backend
-go mod download
-go run ./cmd/api
+cargo run --release
 ```
 
 The API applies its database migrations at startup and serves the web interface and API from the same process. Open `http://localhost:8080` (or the port configured in `PORT`).
 
 ## Run tests
 
-From the `go-backend` directory:
-
 ```sh
-go test ./...
+cargo test
 ```
 
 ## Main API routes
@@ -107,7 +100,7 @@ Administrator routes are under `/api/v1/admin` and require the `ADMIN` role. The
 - Passwords are hashed with bcrypt.
 - API sessions use signed JWT bearer tokens with a 24-hour expiry.
 - The API validates ownership before exposing user card and transaction records.
-- HTTP server read, write, header, and idle timeouts are configured.
+- Request headers must arrive within 5 seconds and requests are cut off after 30 seconds.
 - Responses include basic browser security headers.
 - Request JSON bodies are size-limited and reject unknown fields.
 - Configure a specific `CORS_ORIGIN` for production rather than relying on the permissive local default.
@@ -115,7 +108,7 @@ Administrator routes are under `/api/v1/admin` and require the `ADMIN` role. The
 
 ## Railway deployment
 
-Deploy the Go API service from the `go-backend` directory (or configure the service root directory accordingly). Attach a MySQL service and provide its connection settings to the API. Set `JWT_SECRET`, `CORS_ORIGIN`, and, if required, `ADMIN_EMAIL` in the API service variables. Redis is optional.
+Deploy from the repository root; the `Dockerfile` builds the service. If your Railway service has its root directory set to `go-backend`, clear that setting first. Attach a MySQL service and provide its connection settings to the API. Set `JWT_SECRET`, `CORS_ORIGIN`, and, if required, `ADMIN_EMAIL` in the API service variables. Redis is optional.
 
 The application runs migrations during startup. Back up the MySQL database before deploying schema changes, and verify the deployment health endpoint after each release:
 
@@ -127,6 +120,6 @@ GET https://YOUR-API-DOMAIN/health
 
 Current capabilities include card records, activation controls, transaction records, summaries, CSV export in the browser, spending limits, approval requests, administrator controls, risk alerts, and audit history.
 
-Before treating this as a production financial service, the next work should include persistent rate limiting for authentication, stronger session lifecycle controls, idempotency for transaction creation, comprehensive database-backed integration tests, backup/restore drills, monitoring, and a separately authorised payment-provider integration.
+Before treating this as a production financial service, the next work should include stronger session lifecycle controls, comprehensive database-backed integration tests, backup/restore drills, monitoring, and a separately authorised payment-provider integration.
 
 
