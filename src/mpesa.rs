@@ -95,9 +95,15 @@ pub async fn stk_push(State(a): S, User(user_id): User, b: Bytes) -> R {
         "AccountReference": reference,
         "TransactionDesc": "Cardspace wallet deposit"
     });
-    let response = client.post(format!("{base}/mpesa/stkpush/v1/processrequest"))
-        .bearer_auth(token).json(&payload).send().await
-        .map_err(|_| err(502, "M-Pesa did not respond; check the payment status before retrying"))?;
+    let response = match client.post(format!("{base}/mpesa/stkpush/v1/processrequest"))
+        .bearer_auth(token).json(&payload).send().await {
+        Ok(response) => response,
+        Err(_) => {
+            sqlx::query("UPDATE mpesa_payments SET status='REVIEW',result_description='M-Pesa request outcome is unknown; reconcile before retrying' WHERE account_reference=?")
+                .bind(&reference).execute(&a.db).await?;
+            return Err(err(502, "M-Pesa response timed out. Check the payment status before retrying."));
+        }
+    };
     let status = response.status();
     let data: Value = response.json().await.map_err(|_| err(502, "invalid M-Pesa payment response"))?;
     if !status.is_success() || data.get("ResponseCode").and_then(Value::as_str) != Some("0") {
@@ -201,7 +207,7 @@ pub async fn callback(State(a): S, Json(payload): Json<Value>) -> R {
         .bind(user_id).bind(format!("Your M-Pesa deposit of KES {expected_amount} has been credited."))
         .bind(&reference).execute(&mut *tx).await?;
     sqlx::query("UPDATE mpesa_payments SET status='SUCCESS',result_code=0,result_description=?,mpesa_receipt=?,wallet_transfer_id=?,completed_at=UTC_TIMESTAMP() WHERE id=?")
-        .bind(description.chars().take(500).collect::<String>()).bind(receipt).bind(transfer_id).bind(payment_id)
+        .bind(description.chars().take(500).collect::<String>()).bind(&receipt).bind(transfer_id).bind(payment_id)
         .execute(&mut *tx).await?;
     tx.commit().await?;
     audit(&a,user_id,"MPESA_DEPOSIT_CREDITED","MPESA_PAYMENT",payment_id,
