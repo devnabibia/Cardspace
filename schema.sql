@@ -304,3 +304,12 @@ CREATE TABLE IF NOT EXISTS `mpesa_payments` (
   CONSTRAINT `fk_mpesa_wallet_transfer` FOREIGN KEY (`wallet_transfer_id`) REFERENCES `wallet_transfers` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `chk_mpesa_amount` CHECK (`amount` > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `mpesa_clearing_accounts` (
+  `id` tinyint NOT NULL,
+  `account_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_mpesa_clearing_account` (`account_id`),
+  CONSTRAINT `fk_mpesa_clearing_wallet` FOREIGN KEY (`account_id`) REFERENCES `wallet_accounts` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_mpesa_clearing_singleton` CHECK (`id` = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
