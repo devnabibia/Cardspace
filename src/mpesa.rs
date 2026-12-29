@@ -63,8 +63,19 @@ pub async fn stk_push(State(a): S, User(user_id): User, b: Bytes) -> R {
     let consumer_key = setting("MPESA_CONSUMER_KEY")?;
     let consumer_secret = setting("MPESA_CONSUMER_SECRET")?;
     let shortcode = setting("MPESA_SHORTCODE")?;
+    if !(5..=7).contains(&shortcode.len()) || !shortcode.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(err(503, "MPESA_SHORTCODE must be a valid PayBill or Till number"));
+    }
     let passkey = setting("MPESA_PASSKEY")?;
     let callback = setting("MPESA_CALLBACK_URL")?;
+    if !callback.starts_with("https://") {
+        return Err(err(503, "MPESA_CALLBACK_URL must be a public HTTPS address"));
+    }
+    let transaction_type = env::var("MPESA_TRANSACTION_TYPE")
+        .unwrap_or_else(|_| "CustomerPayBillOnline".into());
+    if transaction_type != "CustomerPayBillOnline" && transaction_type != "CustomerBuyGoodsOnline" {
+        return Err(err(503, "MPESA_TRANSACTION_TYPE must be CustomerPayBillOnline or CustomerBuyGoodsOnline"));
+    }
     let timestamp = Utc::now().format("%Y%m%d%H%M%S").to_string();
     let password = STANDARD.encode(format!("{shortcode}{passkey}{timestamp}"));
     let reference = format!("CS{}", Utc::now().timestamp_millis());
@@ -86,7 +97,7 @@ pub async fn stk_push(State(a): S, User(user_id): User, b: Bytes) -> R {
         "BusinessShortCode": shortcode,
         "Password": password,
         "Timestamp": timestamp,
-        "TransactionType": "CustomerPayBillOnline",
+        "TransactionType": transaction_type,
         "Amount": input.amount,
         "PartyA": phone,
         "PartyB": shortcode,
