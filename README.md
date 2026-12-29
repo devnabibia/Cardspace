@@ -45,7 +45,7 @@ Set the following environment variables for the API:
 | `REDIS_ADDRESS` | No | Redis host and port; Redis is optional |
 | `REDIS_PASSWORD` | No | Redis password, if configured |
 | `CORS_ORIGIN` | Recommended | Exact trusted frontend origin. The default is `*`; set a specific origin in production. |
-| `ADMIN_EMAIL` | Optional | Email address to promote to administrator when that account exists during API startup. |
+| `ADMIN_EMAIL` | Optional | Email address to promote to administrator when that account exists during API startup. |\n| `MPESA_ENV` | Optional | `sandbox` (default) or `production`. |\n| `MPESA_CONSUMER_KEY` | For M-Pesa | Daraja app consumer key. |\n| `MPESA_CONSUMER_SECRET` | For M-Pesa | Daraja app consumer secret. |\n| `MPESA_SHORTCODE` | For M-Pesa | Your approved PayBill or Till shortcode. |\n| `MPESA_PASSKEY` | For STK Push | Daraja Lipa Na M-Pesa Online passkey. |\n| `MPESA_CALLBACK_URL` | For M-Pesa | Public HTTPS URL ending in `/api/v1/webhooks/mpesa/callback`. |
 
 Do not commit production secrets to Git. Configure them as service environment variables in Railway or your local environment.
 
@@ -120,6 +120,6 @@ GET https://YOUR-API-DOMAIN/health
 
 Current capabilities include card records, activation controls, transaction records, summaries, CSV export in the browser, spending limits, approval requests, administrator controls, risk alerts, and audit history.
 
-Before treating this as a production financial service, the next work should include stronger session lifecycle controls, comprehensive database-backed integration tests, backup/restore drills, monitoring, and a separately authorised payment-provider integration.
+### M-Pesa Daraja wallet deposits\n\nCardspace includes a server-side Daraja STK Push integration. Authenticated users can request a wallet deposit; the callback matches the stored checkout request, checks the confirmed amount and phone number, and posts the wallet credit once using a double-entry clearing account. Duplicate callbacks do not create duplicate credits.\n\nConfigure the six `MPESA_*` variables above in Railway. Start with `MPESA_ENV=sandbox`, create a Daraja sandbox app, and use Safaricom's sandbox test shortcode and passkey. Set `MPESA_CALLBACK_URL` to the public HTTPS callback URL. For live payments, use your own approved production credentials and shortcode, set `MPESA_ENV=production`, and ensure your business is authorised to collect and hold funds for wallet deposits. A successful STK prompt response is not a successful payment; only the callback confirmation credits the Cardspace wallet.\n\nBefore treating this as a production financial service, complete Daraja sandbox end-to-end testing, backup/restore drills, monitoring, security review, and any applicable payment-service licensing and safeguarding requirements.
 
 
