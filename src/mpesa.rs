@@ -4,6 +4,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::Utc;
 use rand::{distributions::Alphanumeric, Rng};
 use serde::Deserialize;
+use sqlx::Row;
 use serde_json::{json, Value};
 
 #[derive(Deserialize)]
