@@ -1,16 +1,12 @@
-FROM python:3.9-slim
+FROM rust:1.91-slim-bookworm AS build
+WORKDIR /src
+COPY Cargo.toml Cargo.lock schema.sql ./
+COPY src ./src
+COPY web ./web
+RUN cargo build --release --locked
 
-RUN apt-get update \
-    && apt-get install -y python3-dev default-libmysqlclient-dev build-essential pkg-config \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt /app/
-RUN pip install --no-cache-dir -r /app/requirements.txt
-
-COPY . /app/
-WORKDIR /app
-
-
-EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+FROM debian:bookworm-slim
+COPY --from=build /src/target/release/cardspace /src/target/release/migrate-legacy /usr/local/bin/
+USER 10001:10001
+EXPOSE 8080
+CMD ["cardspace"]

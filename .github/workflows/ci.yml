@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: cardspace
+          MYSQL_ROOT_PASSWORD: ci-root
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root"
+          --health-interval=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.91 --profile minimal -c rustfmt,clippy && rustup default 1.91
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: node --check web/app.js
+      - name: Concurrency tests against MySQL
+        env:
+          DATABASE_DSN: root:ci-root@tcp(127.0.0.1:3306)/cardspace
+          JWT_SECRET: ci-only-secret-that-is-at-least-32-characters
+          BASE: http://localhost:8080
+          MYSQL: mysql -h127.0.0.1 -uroot -pci-root cardspace
+        run: |
+          cargo run --locked &
+          timeout 60 sh -c 'until curl -sf localhost:8080/health; do sleep 1; done'
+          bash scripts/test_limit.sh
+          bash scripts/test_wallet.sh
+      - run: docker build -t cardspace:ci .
