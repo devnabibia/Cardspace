@@ -127,19 +127,21 @@ fn callback_value(items: &Value, name: &str) -> Option<String> {
 }
 
 async fn clearing_wallet(a: &App) -> R<i64> {
-    let email = "mpesa-clearing@cardspace.internal";
-    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE email=?")
-        .bind(email).fetch_optional(&a.db).await?;
-    let user = if let Some(id) = exists { id } else {
-        let password: String = rand::thread_rng().sample_iter(&Alphanumeric).take(48).map(char::from).collect();
-        let hash = bcrypt::hash(password, 10).map_err(|_| err(500, "could not initialize payment ledger"))?;
-        sqlx::query("INSERT IGNORE INTO users(email,password_hash,role) VALUES(?,?,'ADMIN')")
-            .bind(email).bind(hash).execute(&a.db).await?;
-        sqlx::query_scalar("SELECT id FROM users WHERE email=?").bind(email).fetch_one(&a.db).await?
-    };
-    wallet::ensure(a, user).await
+    if let Some(id) = sqlx::query_scalar::<_, i64>("SELECT account_id FROM mpesa_clearing_accounts WHERE id=1")
+        .fetch_optional(&a.db).await? { return Ok(id); }
+    let suffix: String = rand::thread_rng().sample_iter(&Alphanumeric).take(28).map(char::from).collect();
+    let email = format!("mpesa-clearing-{suffix}@invalid.invalid");
+    let password: String = rand::thread_rng().sample_iter(&Alphanumeric).take(48).map(char::from).collect();
+    let hash = bcrypt::hash(password, 10).map_err(|_| err(500, "could not initialize payment ledger"))?;
+    sqlx::query("INSERT INTO users(email,password_hash,role) VALUES(?,?,'ADMIN')")
+        .bind(email.clone()).bind(hash).execute(&a.db).await?;
+    let user: i64 = sqlx::query_scalar("SELECT id FROM users WHERE email=?").bind(email).fetch_one(&a.db).await?;
+    let account = wallet::ensure(a, user).await?;
+    sqlx::query("INSERT IGNORE INTO mpesa_clearing_accounts(id,account_id) VALUES(1,?)")
+        .bind(account).execute(&a.db).await?;
+    sqlx::query_scalar("SELECT account_id FROM mpesa_clearing_accounts WHERE id=1")
+        .fetch_one(&a.db).await.map_err(Into::into)
 }
-
 pub async fn callback(State(a): S, Json(payload): Json<Value>) -> R {
     let callback = &payload["Body"]["stkCallback"];
     let checkout = callback.get("CheckoutRequestID").and_then(Value::as_str)
